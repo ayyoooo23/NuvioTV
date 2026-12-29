@@ -451,34 +451,52 @@ sentry {
     }
 }
 
-// Same pinned speech runtime as Reshaped tester. Download only during a build, never at
-// configuration time, and verify the upstream release before adding it to the classpath.
-val sherpaOnnxVersion = "1.13.8"
-val sherpaOnnxSha256 = "633c24321e06b1fe79feafa03ea16cbc0f8a286641e2da3559bac91bdb13bd96"
-val sherpaOnnxAar = layout.buildDirectory.file("audio-sync/sherpa-onnx-$sherpaOnnxVersion.aar")
-val downloadAudioSyncRuntime by tasks.registering {
-    inputs.property("version", sherpaOnnxVersion)
-    inputs.property("sha256", sherpaOnnxSha256)
-    outputs.file(sherpaOnnxAar)
-    doLast {
-        val aar = sherpaOnnxAar.get().asFile
-        aar.parentFile.mkdirs()
-        val partial = File(aar.path + ".part")
-        val url = URI("https://github.com/k2-fsa/sherpa-onnx/releases/download/v$sherpaOnnxVersion/sherpa-onnx-$sherpaOnnxVersion.aar")
-        try {
-            url.toURL().openConnection().apply {
-                connectTimeout = 30_000
-                readTimeout = 60_000
-            }.getInputStream().use { input -> partial.outputStream().use { input.copyTo(it) } }
-            val digest = MessageDigest.getInstance("SHA-256")
-                .digest(partial.readBytes()).joinToString("") { "%02x".format(it) }
-            check(digest == sherpaOnnxSha256) { "Checksum mismatch for $url" }
-            Files.move(partial.toPath(), aar.toPath(), StandardCopyOption.REPLACE_EXISTING)
-        } finally {
-            partial.delete()
+// Download only during a build, never at configuration time, and verify the pinned release
+// before adding it to the classpath.
+fun registerPinnedAarDownload(name: String, url: String, sha256: String, output: Provider<RegularFile>) =
+    tasks.register(name) {
+        inputs.property("url", url)
+        inputs.property("sha256", sha256)
+        outputs.file(output)
+        doLast {
+            val aar = output.get().asFile
+            aar.parentFile.mkdirs()
+            val partial = File(aar.path + ".part")
+            try {
+                URI(url).toURL().openConnection().apply {
+                    connectTimeout = 30_000
+                    readTimeout = 60_000
+                }.getInputStream().use { input -> partial.outputStream().use { input.copyTo(it) } }
+                val digest = MessageDigest.getInstance("SHA-256")
+                    .digest(partial.readBytes()).joinToString("") { "%02x".format(it) }
+                check(digest == sha256) { "Checksum mismatch for $url" }
+                Files.move(partial.toPath(), aar.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            } finally {
+                partial.delete()
+            }
         }
     }
-}
+
+// Same pinned speech runtime as Reshaped tester.
+val sherpaOnnxVersion = "1.13.8"
+val sherpaOnnxAar = layout.buildDirectory.file("audio-sync/sherpa-onnx-$sherpaOnnxVersion.aar")
+val downloadAudioSyncRuntime = registerPinnedAarDownload(
+    name = "downloadAudioSyncRuntime",
+    url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$sherpaOnnxVersion/sherpa-onnx-$sherpaOnnxVersion.aar",
+    sha256 = "633c24321e06b1fe79feafa03ea16cbc0f8a286641e2da3559bac91bdb13bd96",
+    output = sherpaOnnxAar
+)
+
+// mpv-android-lib 0.2.2 with only libmpv.so rebuilt, to replace its libass. Shared with
+// NuvioMobile, which builds and publishes it (native/mpv and mpv-libass-native.yml there).
+val nativeMpvRelease = "native-mpv-0.2.2-1"
+val nativeMpvAar = layout.buildDirectory.file("native-mpv/$nativeMpvRelease.aar")
+val downloadNativeMpv = registerPinnedAarDownload(
+    name = "downloadNativeMpv",
+    url = "https://github.com/ayyoooo23/NuvioMobile/releases/download/$nativeMpvRelease/mpv-android-lib-nuvio.aar",
+    sha256 = "8eaa4285449a2e61456ee9fb22c49178ac131a5e3cdd53de6d9ce2ae0cec7fc2",
+    output = nativeMpvAar
+)
 
 dependencies {
     implementation(files(sherpaOnnxAar).builtBy(downloadAudioSyncRuntime))
@@ -592,7 +610,12 @@ dependencies {
     implementation(files("libs/nuvio-libass-release.aar"))
     // Local nextlib-mediainfo fork (static FFmpeg; no libav*.so in final AAR)
     implementation(files("libs/nextlib-mediainfo-local.aar"))
-    implementation("io.github.abdallahmehiz:mpv-android-lib:0.2.2")
+    implementation(files(nativeMpvAar).builtBy(downloadNativeMpv))
+    // Dependencies declared by mpv-android-lib 0.2.2; a local AAR does not bring its own.
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+    runtimeOnly("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    runtimeOnly("androidx.appcompat:appcompat:1.7.1")
+    runtimeOnly("org.jetbrains.kotlinx:atomicfu-jvm:0.27.0")
     implementation("dev.chrisbanes.haze:haze-android:1.7.2") {
         exclude(group = "org.jetbrains.compose.ui")
         exclude(group = "org.jetbrains.compose.foundation")
