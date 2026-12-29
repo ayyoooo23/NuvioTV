@@ -206,13 +206,30 @@ jobs:
             NUVIO_RELEASE_STORE_PASSWORD
             NUVIO_RELEASE_KEY_ALIAS
             NUVIO_RELEASE_KEY_PASSWORD
-            TRAKT_CLIENT_ID
-            TRAKT_CLIENT_SECRET
+            NUVIO_SUPABASE_URL
+            NUVIO_SUPABASE_ANON_KEY
           )
           for property_name in "${required_properties[@]}"; do
             if ! grep -Eq "^[[:space:]]*${property_name}[[:space:]]*=[[:space:]]*.+$" local.properties; then
               echo "Missing required property: ${property_name}" >&2
               exit 1
+            fi
+          done
+
+          # The app builds without these, with the matching features turned off.
+          optional_properties=(
+            TRAKT_CLIENT_ID
+            TRAKT_CLIENT_SECRET
+            TMDB_API_KEY
+            SIMKL_CLIENT_ID
+            MDBLIST_CLIENT_ID
+            PREMIUMIZE_CLIENT_ID
+            INTRODB_API_URL
+            AVATAR_PUBLIC_BASE_URL
+          )
+          for property_name in "${optional_properties[@]}"; do
+            if ! grep -Eq "^[[:space:]]*${property_name}[[:space:]]*=[[:space:]]*.+$" local.properties; then
+              echo "::warning::${property_name} is not set. Its features are off in this build."
             fi
           done
 
