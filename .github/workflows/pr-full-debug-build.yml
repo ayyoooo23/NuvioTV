@@ -45,8 +45,15 @@ jobs:
 
       - name: Build Full debug and run unit tests
         if: steps.changes.outputs.build == 'true'
+        env:
+          LOCAL_PROPERTIES_BASE64: ${{ secrets.NUVIO_LOCAL_PROPERTIES_BASE64 }}
         run: |
           printf 'TRAKT_CLIENT_ID=ci-test\nTRAKT_CLIENT_SECRET=ci-test\n' > local.properties
+          if [[ -n "$LOCAL_PROPERTIES_BASE64" ]]; then
+            # Later entries override the test values above.
+            printf '%s' "$LOCAL_PROPERTIES_BASE64" | base64 --decode |
+              sed -E '/^[[:space:]]*(sdk\.dir|NUVIO_RELEASE_STORE_FILE)[[:space:]]*=/d' >> local.properties
+          fi
           ./gradlew -PprCi=true :app:assembleFullDebug :app:testFullDebugUnitTest --continue --stacktrace
 
       - name: Summarize unit tests
