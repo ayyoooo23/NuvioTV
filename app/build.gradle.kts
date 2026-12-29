@@ -487,14 +487,14 @@ val downloadAudioSyncRuntime = registerPinnedAarDownload(
     output = sherpaOnnxAar
 )
 
-// mpv-android-lib 0.2.2 with only libmpv.so rebuilt, to replace its libass. Shared with
-// NuvioMobile, which builds and publishes it (native/mpv and mpv-libass-native.yml there).
-val nativeMpvRelease = "native-mpv-0.2.2-1"
+// mpv-android-lib 0.2.2 with only libmpv.so rebuilt, to replace its libass. Built and published
+// by the ayyoooo23/NuvioMobile repository, whose README explains how to update it.
+val nativeMpvRelease = "native-mpv-0.2.2-2"
 val nativeMpvAar = layout.buildDirectory.file("native-mpv/$nativeMpvRelease.aar")
 val downloadNativeMpv = registerPinnedAarDownload(
     name = "downloadNativeMpv",
     url = "https://github.com/ayyoooo23/NuvioMobile/releases/download/$nativeMpvRelease/mpv-android-lib-nuvio.aar",
-    sha256 = "8eaa4285449a2e61456ee9fb22c49178ac131a5e3cdd53de6d9ce2ae0cec7fc2",
+    sha256 = "7ef0617000f51fd4fa112b5523b5bb547e17ee5795ce0873737fdf97069c1f6a",
     output = nativeMpvAar
 )
 
